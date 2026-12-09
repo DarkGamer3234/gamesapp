@@ -11,8 +11,14 @@ const defaults = [
 ];
 const readGames = () => {
   try {
-    const saved = localStorage.getItem("gamehub-games");
-    return saved ? JSON.parse(saved) : defaults;
+    const saved = JSON.parse(localStorage.getItem("gamehub-games"));
+    if (!saved) return defaults;
+    if (!localStorage.getItem("gamehub-defaults-v2")) {
+      const merged = [...defaults.filter(game => !saved.some(item => item.id === game.id)), ...saved];
+      localStorage.setItem("gamehub-defaults-v2", "1");
+      return merged;
+    }
+    return saved;
   } catch { return defaults; }
 };
 
