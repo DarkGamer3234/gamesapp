@@ -1,24 +1,20 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Gamepad2, Plus, Search, Play, Trash2, Upload, X, Home, Library, Settings, ExternalLink } from "lucide-react";
+import { Gamepad2, Plus, Search, Play, Trash2, Upload, X, Home, Library, Settings, ExternalLink, RotateCcw } from "lucide-react";
 import "./style.css";
 
 const defaults = [
-  { id: "eaglercraft", title: "Eaglercraft 26.2", description: "Minecraft in your browser. Upload the client HTML into public/eaglercraft.html.", url: "/eaglercraft.html", local: true },
-  { id: "cookie-clicker", title: "Cookie Clicker", description: "Bake cookies and build your cookie empire.", url: "https://orteil.dashnet.org/cookieclicker/" },
-  { id: "2048", title: "2048", description: "Combine matching tiles and reach 2048.", url: "https://play2048.co/" },
-  { id: "hextris", title: "Hextris", description: "A fast-paced hexagon puzzle game.", url: "https://hextris.io/" }
+  { id: "eaglercraft", title: "Eaglercraft 26.2", description: "Minecraft in your browser. Upload the client HTML into public/eaglercraft.html.", local: true, kind: "eaglercraft" },
+  { id: "cookie-clicker", title: "Cookie Clicker", description: "Bake cookies, buy upgrades and grow your cookie empire.", kind: "cookie" },
+  { id: "2048", title: "2048", description: "Combine matching tiles and reach 2048.", kind: "2048" },
+  { id: "hextris", title: "Hextris", description: "A quick six-sided colour-matching puzzle.", kind: "hextris" }
 ];
 const readGames = () => {
   try {
     const saved = JSON.parse(localStorage.getItem("gamehub-games"));
     if (!Array.isArray(saved)) return defaults;
-    if (!localStorage.getItem("gamehub-defaults-v3")) {
-      const merged = [...defaults.filter(g => !saved.some(s => s.id === g.id)), ...saved];
-      localStorage.setItem("gamehub-defaults-v3", "1");
-      return merged;
-    }
-    return saved;
+    const merged = [...defaults.filter(g => !saved.some(s => s.id === g.id)), ...saved];
+    return merged;
   } catch { return defaults; }
 };
 
@@ -33,7 +29,7 @@ function App() {
 
   useEffect(() => {
     try { localStorage.setItem("gamehub-games", JSON.stringify(games)); }
-    catch { setNotice("Browser storage is full. Remove an imported game or custom entry."); }
+    catch { setNotice("Browser storage is full. Remove a custom game."); }
   }, [games]);
 
   const filtered = useMemo(() => games.filter(g =>
@@ -45,29 +41,21 @@ function App() {
     try {
       const url = new URL(form.url);
       if (!["http:", "https:"].includes(url.protocol)) throw new Error();
-      setGames([{ ...form, id: crypto.randomUUID(), url: url.href }, ...games]);
+      setGames([{ ...form, id: crypto.randomUUID(), url: url.href, kind: "web" }, ...games]);
       setForm({ title: "", url: "", description: "" });
       setModal(false); setPage("library"); setNotice("Game added to your library.");
     } catch { setNotice("Enter a valid http or https game URL."); }
   }
 
-  function launch(game) {
-    if (game.local && game.id === "eaglercraft") {
-      setPlayer({ ...game, url: "/eaglercraft.html", localClient: true });
-      return;
-    }
-    setPlayer(game);
-  }
-
   async function importHtml(file) {
     if (!file) return;
     if (!file.name.toLowerCase().endsWith(".html") || file.size > 2000000) {
-      setNotice("Choose an HTML game file smaller than 2 MB. For the large Eaglercraft client, upload it to public/eaglercraft.html in GitHub.");
+      setNotice("Choose an HTML game file smaller than 2 MB. Upload larger clients such as Eaglercraft to GitHub under public/eaglercraft.html.");
       return;
     }
     const html = await file.text();
-    const blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-    setGames([{ id: crypto.randomUUID(), title: file.name.replace(/\.html?$/i, ""), description: "Imported HTML game (this session)", url: blobUrl, temporary: true }, ...games]);
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    setGames([{ id: crypto.randomUUID(), title: file.name.replace(/\.html?$/i, ""), description: "Imported HTML game (this session)", url, kind: "web", temporary: true }, ...games]);
     setPage("library"); setNotice("HTML game imported for this browser session.");
   }
 
@@ -91,21 +79,21 @@ function App() {
       <section className="content">
         {notice && <div className="notice">{notice}<button onClick={() => setNotice("")}><X size={15}/></button></div>}
         {page === "home" && <>
-          <div className="hero"><div className="eyebrow">YOUR PERSONAL GAME SPACE</div><h1>Ready to <em>play?</em></h1><p>Keep your favourite browser games together in one place — and play supported games right here.</p><div className="actions"><button className="primary" onClick={() => setPage("library")}>Explore library</button><button className="secondary" onClick={() => setModal(true)}><Plus size={16}/> Add a game</button></div></div>
-          <div className="stats"><div><b>{games.length}</b><small>GAMES IN LIBRARY</small></div><div><b>In-page</b><small>PLAYER</small></div><div><b>This device</b><small>STORAGE</small></div></div>
+          <div className="hero"><div className="eyebrow">YOUR PERSONAL GAME SPACE</div><h1>Ready to <em>play?</em></h1><p>Play built-in games right here — no blocked game websites needed.</p><div className="actions"><button className="primary" onClick={() => setPage("library")}>Explore library</button><button className="secondary" onClick={() => setModal(true)}><Plus size={16}/> Add a game</button></div></div>
+          <div className="stats"><div><b>{games.length}</b><small>GAMES IN LIBRARY</small></div><div><b>Local</b><small>BUILT-IN GAMES</small></div><div><b>This device</b><small>STORAGE</small></div></div>
           <div className="section-title"><div><small>PICK UP WHERE YOU LEFT OFF</small><h2>Your games</h2></div><button className="text-button" onClick={() => setPage("library")}>View library →</button></div>
-          <GameGrid games={games.slice(0, 4)} launch={launch} remove={removeGame}/>
+          <GameGrid games={games.slice(0, 4)} launch={setPlayer} remove={removeGame}/>
           <ImportBox onImport={importHtml}/>
         </>}
         {page === "library" && <>
           <div className="page-title"><div><small>ALL YOUR FAVOURITES</small><h1>Game library</h1><p>Manage and launch your collection.</p></div><button className="primary" onClick={() => setModal(true)}><Plus size={16}/> Add game</button></div>
           <div className="search"><Search size={18}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search your games..."/><span>{filtered.length} games</span></div>
-          <GameGrid games={filtered} launch={launch} remove={removeGame}/>
+          <GameGrid games={filtered} launch={setPlayer} remove={removeGame}/>
           <ImportBox onImport={importHtml}/>
         </>}
-        {page === "settings" && <><div className="page-title"><div><small>PREFERENCES</small><h1>Settings</h1><p>Manage this browser's GameHub experience.</p></div></div><div className="panel"><h3>Library storage</h3><p>Your games are saved locally in this browser. They do not automatically sync between devices.</p><div className="setting">Saved games <b>{games.length}</b></div><div className="setting">Storage <span>Browser localStorage</span></div><button className="danger" onClick={() => { if (confirm("Remove every game from this browser?")) setGames([]); }}>Clear game library</button></div><div className="panel upload-help"><h3>Adding the Eaglercraft client</h3><p>Upload your Eaglercraft 26.2 HTML file into the repository at <code>public/eaglercraft.html</code>. Redeploy the site, then launch Eaglercraft from the library.</p></div></>}
+        {page === "settings" && <><div className="page-title"><div><small>PREFERENCES</small><h1>Settings</h1><p>Manage this browser's GameHub experience.</p></div></div><div className="panel"><h3>Library storage</h3><p>Your games are saved locally in this browser. Custom games do not automatically sync between devices.</p><div className="setting">Saved games <b>{games.length}</b></div><div className="setting">Storage <span>Browser localStorage</span></div><button className="danger" onClick={() => { if (confirm("Remove every game from this browser?")) setGames(defaults); }}>Reset game library</button></div><div className="panel"><h3>Eaglercraft client</h3><p>Upload your Eaglercraft HTML file to the repository at <code>public/eaglercraft.html</code>. It will then launch inside GameHub.</p></div></>}
       </section>
-      <footer>GAMEHUB <span>Made for your game collection</span></footer>
+      <footer>GAMEHUB <span>Built-in games run on this site</span></footer>
     </main>
     {modal && <div className="backdrop" onMouseDown={e => e.target === e.currentTarget && setModal(false)}><form className="modal" onSubmit={addGame}><div className="modal-head"><div><small>GROW YOUR COLLECTION</small><h2>Add a game</h2></div><button type="button" className="icon-button" onClick={() => setModal(false)}><X/></button></div>
       <label>Game title<input required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="My favourite game"/></label>
@@ -113,20 +101,70 @@ function App() {
       <label>Description <span>OPTIONAL</span><textarea rows="3" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="What's the game about?"/></label>
       <div className="modal-actions"><button type="button" className="secondary" onClick={() => setModal(false)}>Cancel</button><button className="primary"><Plus size={16}/> Add to library</button></div>
     </form></div>}
-    {player && <div className="player-backdrop"><div className="player-window"><div className="player-bar"><div><Gamepad2 size={17}/><b>{player.title}</b></div><div className="player-actions"><button title="Open in new tab" onClick={() => window.open(player.url, "_blank", "noopener,noreferrer")}><ExternalLink size={16}/></button><button title="Close player" onClick={() => setPlayer(null)}><X size={19}/></button></div></div>{player.localClient && <div className="player-hint">If the Eaglercraft client has not been uploaded yet, add it as <code>public/eaglercraft.html</code> in GitHub and redeploy.</div>}<iframe key={player.id} src={player.url} title={player.title} allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/></div></div>}
+    {player && <div className="player-backdrop"><div className="player-window"><div className="player-bar"><div><Gamepad2 size={17}/><b>{player.title}</b></div><div className="player-actions">{player.kind === "web" && <button title="Open in new tab" onClick={() => window.open(player.url, "_blank", "noopener,noreferrer")}><ExternalLink size={16}/></button>}<button title="Close game" onClick={() => setPlayer(null)}><X size={19}/></button></div></div>
+      <div className="game-stage">
+        {player.kind === "2048" ? <Game2048/> : player.kind === "cookie" ? <CookieGame/> : player.kind === "hextris" ? <HexGame/> : <iframe key={player.id} src={player.kind === "eaglercraft" ? "/eaglercraft.html" : player.url} title={player.title} allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>}
+      </div>
+      {player.kind === "eaglercraft" && <div className="player-hint">If the client is missing, upload it to <code>public/eaglercraft.html</code> and redeploy.</div>}
+    </div></div>}
   </div>;
 }
 
 function GameGrid({ games, launch, remove }) {
   if (!games.length) return <div className="empty"><Gamepad2 size={36}/><h3>No games found</h3><p>Add a game using its URL, or import a standalone HTML file.</p></div>;
   return <div className="game-grid">{games.map((g, i) => <article className="game-card" key={g.id}>
-    <div className={"cover cover-" + (i % 4)}><span className="cover-mark">{g.title.slice(0, 1).toUpperCase()}</span><small>{g.local ? "LOCAL CLIENT" : g.temporary ? "HTML GAME" : "WEB GAME"}</small><button className="remove" title="Remove game" onClick={() => remove(g.id)}><Trash2 size={15}/></button></div>
+    <div className={"cover cover-" + (i % 4)}><span className="cover-mark">{g.title.slice(0, 1).toUpperCase()}</span><small>{g.kind === "web" ? "WEB GAME" : g.kind === "eaglercraft" ? "LOCAL CLIENT" : "BUILT-IN GAME"}</small><button className="remove" title="Remove game" onClick={() => remove(g.id)}><Trash2 size={15}/></button></div>
     <div className="game-info"><div><h3>{g.title}</h3><p>{g.description || "Ready when you are."}</p></div><button className="launch" onClick={() => launch(g)}><Play size={14} fill="currentColor"/> Play</button></div>
   </article>)}</div>;
 }
 
 function ImportBox({ onImport }) {
   return <div className="import-box"><div><Upload/><b>Have a small HTML game file?</b><p>Import a standalone .html file up to 2 MB for this browser session.</p></div><label className="secondary file-button">Import HTML<input type="file" accept=".html,text/html" onChange={e => onImport(e.target.files?.[0])}/></label></div>;
+}
+
+function Game2048() {
+  const fresh = () => { const b=Array(16).fill(0); addTile(b); addTile(b); return b; };
+  const [board,setBoard]=useState(fresh);
+  const [score,setScore]=useState(0);
+  const [won,setWon]=useState(false);
+  function addTile(b) { const empty=b.map((v,i)=>v===0?i:-1).filter(i=>i>=0); if(empty.length) b[empty[Math.floor(Math.random()*empty.length)]]=Math.random()<.9?2:4; }
+  function move(dir) {
+    let gained=0; const next=board.slice();
+    for(let line=0;line<4;line++) {
+      let ids=[];
+      for(let p=0;p<4;p++) ids.push(dir==="left"?line*4+p:dir==="right"?line*4+(3-p):dir==="up"?p*4+line:(3-p)*4+line);
+      const vals=ids.map(i=>board[i]).filter(Boolean), out=[];
+      for(let i=0;i<vals.length;i++){if(vals[i]===vals[i+1]){out.push(vals[i]*2);gained+=vals[i]*2;i++;}else out.push(vals[i]);}
+      while(out.length<4)out.push(0);
+      ids.forEach((id,i)=>next[id]=out[i]);
+    }
+    if(next.every((v,i)=>v===board[i]))return;
+    addTile(next);setBoard(next);setScore(s=>s+gained);if(next.includes(2048))setWon(true);
+  }
+  useEffect(()=>{const h=e=>{const map={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down"};if(map[e.key]){e.preventDefault();move(map[e.key]);}};window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h);});
+  return <div className="mini-game"><div className="mini-head"><div><small>SLIDE TO MERGE</small><h2>2048</h2></div><div className="score-pill">SCORE <b>{score}</b></div><button className="secondary" onClick={()=>{setBoard(fresh());setScore(0);setWon(false);}}> <RotateCcw size={15}/> Restart</button></div><div className="board-2048">{board.map((v,i)=><div key={i} className={"tile t"+v}>{v||""}</div>)}</div><div className="move-controls"><button onClick={()=>move("up")}>↑</button><div><button onClick={()=>move("left")}>←</button><button onClick={()=>move("down")}>↓</button><button onClick={()=>move("right")}>→</button></div></div>{won&&<p className="win-note">You reached 2048! Keep going or restart.</p>}<p className="game-instructions">Use your arrow keys or the buttons. Matching numbers merge together.</p></div>;
+}
+
+function CookieGame() {
+  const [cookies,setCookies]=useState(0),[clickPower,setClickPower]=useState(1),[cps,setCps]=useState(0),[upgrade,setUpgrade]=useState(15);
+  useEffect(()=>{const id=setInterval(()=>setCookies(c=>c+cps/10),100);return()=>clearInterval(id);},[cps]);
+  const buyClick=()=>{if(cookies>=upgrade){setCookies(c=>c-upgrade);setClickPower(p=>p+1);setUpgrade(v=>Math.ceil(v*1.8));}};
+  const buyAuto=()=>{if(cookies>=50){setCookies(c=>c-50);setCps(v=>v+1);}};
+  return <div className="cookie-game"><div className="cookie-top"><small>BAKERY TYCOON</small><h2>Cookie Clicker</h2><p className="cookie-count">{Math.floor(cookies).toLocaleString()} <span>cookies</span></p><p>{cps} cookies per second</p></div><button className="big-cookie" onClick={()=>setCookies(c=>c+clickPower)} aria-label="Bake a cookie">🍪</button><div className="shop"><h3>Bakery upgrades</h3><div className="upgrade-row"><div><b>Stronger click</b><small>+1 cookie per click · Cost: {upgrade}</small></div><button disabled={cookies<upgrade} onClick={buyClick}>Buy</button></div><div className="upgrade-row"><div><b>Grandma helper</b><small>+1 cookie per second · Cost: 50</small></div><button disabled={cookies<50} onClick={buyAuto}>Buy</button></div></div><p className="game-instructions">Click the cookie to bake. Spend cookies on upgrades to bake faster.</p></div>;
+}
+
+function HexGame() {
+  const colors=["#ff914d","#70c7ff","#a78bfa","#f5c451"];
+  const [cells,setCells]=useState(Array(6).fill(null)),[score,setScore]=useState(0),[turn,setTurn]=useState(0);
+  function drop(index) {
+    const next=cells.slice(), color=colors[Math.floor(Math.random()*colors.length)];
+    next[index]=color;
+    let cleared=[];
+    for(let i=0;i<6;i++){const a=next[i],b=next[(i+1)%6],c=next[(i+2)%6];if(a&&a===b&&b===c)cleared=[i,(i+1)%6,(i+2)%6];}
+    if(cleared.length){cleared.forEach(i=>next[i]=null);setScore(s=>s+30);}
+    setCells(next);setTurn(t=>t+1);
+  }
+  return <div className="hex-game"><small>RING MATCH</small><h2>Hextris</h2><p className="hex-score">Score <b>{score}</b> <span>· Turn {turn}</span></p><div className="hex-board">{cells.map((c,i)=><button key={i} className={"hex-cell hex-"+i} style={{"--cell-color":c||"#36373e"}} onClick={()=>drop(i)} title={"Drop a block in lane "+(i+1)}><span>{c?"●":"+"}</span></button>)}<div className="hex-center">HEX<br/>MATCH</div></div><div className="hex-controls">{cells.map((_,i)=><button key={i} onClick={()=>drop(i)}>{i+1}</button>)}</div><button className="secondary" onClick={()=>{setCells(Array(6).fill(null));setScore(0);setTurn(0);}}> <RotateCcw size={15}/> Restart</button><p className="game-instructions">Choose any of the six lanes to drop a coloured block. Match three adjacent colours around the ring to score points.</p></div>;
 }
 
 createRoot(document.getElementById("root")).render(<App/>);
