@@ -13,8 +13,10 @@ const readGames = () => {
   try {
     const saved = JSON.parse(localStorage.getItem("gamehub-games"));
     if (!Array.isArray(saved)) return defaults;
-    const merged = [...defaults.filter(g => !saved.some(s => s.id === g.id)), ...saved];
-    return merged;
+    const builtins = new Map(defaults.map(g => [g.id, g]));
+    const normalized = saved.map(g => builtins.has(g.id) ? { ...builtins.get(g.id) } : { ...g, kind: g.kind || "web" });
+    const missing = defaults.filter(g => !normalized.some(s => s.id === g.id));
+    return [...missing, ...normalized];
   } catch { return defaults; }
 };
 
