@@ -2,27 +2,40 @@
 
 A responsive browser-game library built with React and Vite.
 
-## Included games
-- Eaglercraft — https://eaglercraft.com/play
-- Cookie Clicker — https://orteil.dashnet.org/cookieclicker/
-- 2048 — https://play2048.co/
-- Hextris — https://hextris.io/
-
 ## Run locally
+
 ```bash
 npm install
 npm run dev
 ```
 
 ## Deploy to Vercel
+
 Import this GitHub repository into Vercel. Use the Vite preset, build command `npm run build`, and output directory `dist`.
 
-## Features
-- Default games included.
-- Add games by title and URL.
-- Import standalone HTML games up to 1.5 MB.
-- Search, launch and remove games.
-- Responsive dark interface with orange accents.
-- Custom games are stored in the current browser using localStorage.
+## Add the Eaglercraft 26.2 client
 
-Game links open in a new tab because some websites block embedding. Browser storage does not automatically sync between devices. Only import HTML files you trust.
+The GameHub library now loads Eaglercraft inside its built-in player from:
+
+`public/eaglercraft.html`
+
+Upload your Eaglercraft client HTML file into the repository's `public` folder and name it exactly `eaglercraft.html`. Do not put it in `src`. Vite copies files in `public` to the site root when building. After uploading, wait for Vercel to redeploy, then open Eaglercraft from the GameHub library.
+
+## Included games
+
+- Eaglercraft 26.2 (local client file you provide)
+- Cookie Clicker
+- 2048
+- Hextris
+
+## Features
+
+- Play games in the in-site iframe player.
+- Open a game in a separate tab if its website blocks embedding.
+- Add custom games by URL.
+- Search and remove games.
+- Import small standalone HTML games for the current browser session.
+- Responsive dark interface with orange accents.
+- Custom game entries are stored in browser localStorage.
+
+Browser storage does not automatically sync between devices. Only import HTML files you trust.
