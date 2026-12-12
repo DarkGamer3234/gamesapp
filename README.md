@@ -23,10 +23,10 @@ Upload your Eaglercraft client HTML file into the repository's `public` folder a
 
 ## Included games
 
-- Eaglercraft 26.2 (local client file you provide)
-- Cookie Clicker
-- 2048
-- Hextris
+- Eaglercraft 26.2 — upload your client to `public/eaglercraft.html`.
+- 2048 — built into GameHub; no external website needed.
+- Cookie Clicker-style bakery game — built into GameHub; no external website needed.
+- Hextris-style ring puzzle — built into GameHub; no external website needed.
 
 ## Features
 
