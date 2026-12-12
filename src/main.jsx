@@ -7,7 +7,10 @@ const defaults = [
   { id: "eaglercraft", title: "Eaglercraft 26.2", description: "Minecraft in your browser. Upload the client HTML into public/eaglercraft.html.", local: true, kind: "eaglercraft" },
   { id: "cookie-clicker", title: "Cookie Clicker", description: "Bake cookies, buy upgrades and grow your cookie empire.", kind: "cookie" },
   { id: "2048", title: "2048", description: "Combine matching tiles and reach 2048.", kind: "2048" },
-  { id: "hextris", title: "Hextris", description: "A quick six-sided colour-matching puzzle.", kind: "hextris" }
+  { id: "hextris", title: "Hextris", description: "A quick six-sided colour-matching puzzle.", kind: "hextris" },
+  { id: "snake", title: "Snake", description: "Eat the fruit, grow longer and avoid crashing.", kind: "snake" },
+  { id: "memory", title: "Memory Match", description: "Flip cards and find all matching pairs.", kind: "memory" },
+  { id: "mines", title: "Minesweeper", description: "Clear the grid without hitting a mine.", kind: "mines" }
 ];
 const readGames = () => {
   try {
@@ -105,7 +108,7 @@ function App() {
     </form></div>}
     {player && <div className="player-backdrop"><div className="player-window"><div className="player-bar"><div><Gamepad2 size={17}/><b>{player.title}</b></div><div className="player-actions">{player.kind === "web" && <button title="Open in new tab" onClick={() => window.open(player.url, "_blank", "noopener,noreferrer")}><ExternalLink size={16}/></button>}<button title="Close game" onClick={() => setPlayer(null)}><X size={19}/></button></div></div>
       <div className="game-stage">
-        {player.kind === "2048" ? <Game2048/> : player.kind === "cookie" ? <CookieGame/> : player.kind === "hextris" ? <HexGame/> : <iframe key={player.id} src={player.kind === "eaglercraft" ? "/eaglercraft.html" : player.url} title={player.title} allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>}
+        {player.kind === "2048" ? <Game2048/> : player.kind === "cookie" ? <CookieGame/> : player.kind === "hextris" ? <HexGame/> : player.kind === "snake" ? <SnakeGame/> : player.kind === "memory" ? <MemoryGame/> : player.kind === "mines" ? <MinesGame/> : <iframe key={player.id} src={player.kind === "eaglercraft" ? "/eaglercraft.html" : player.url} title={player.title} allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>}
       </div>
       {player.kind === "eaglercraft" && <div className="player-hint">If the client is missing, upload it to <code>public/eaglercraft.html</code> and redeploy.</div>}
     </div></div>}
@@ -167,6 +170,83 @@ function HexGame() {
     setCells(next);setTurn(t=>t+1);
   }
   return <div className="hex-game"><small>RING MATCH</small><h2>Hextris</h2><p className="hex-score">Score <b>{score}</b> <span>· Turn {turn}</span></p><div className="hex-board">{cells.map((c,i)=><button key={i} className={"hex-cell hex-"+i} style={{"--cell-color":c||"#36373e"}} onClick={()=>drop(i)} title={"Drop a block in lane "+(i+1)}><span>{c?"●":"+"}</span></button>)}<div className="hex-center">HEX<br/>MATCH</div></div><div className="hex-controls">{cells.map((_,i)=><button key={i} onClick={()=>drop(i)}>{i+1}</button>)}</div><button className="secondary" onClick={()=>{setCells(Array(6).fill(null));setScore(0);setTurn(0);}}> <RotateCcw size={15}/> Restart</button><p className="game-instructions">Choose any of the six lanes to drop a coloured block. Match three adjacent colours around the ring to score points.</p></div>;
+}
+
+
+function SnakeGame() {
+  const initial = { body: [112,111,110], dir: 1, fruit: 117, score: 0, over: false };
+  const [game,setGame] = useState(initial);
+  useEffect(() => {
+    const onKey = e => {
+      const dirs = { ArrowUp: -15, ArrowDown: 15, ArrowLeft: -1, ArrowRight: 1 };
+      const next = dirs[e.key];
+      if (!next) return;
+      e.preventDefault();
+      setGame(g => {
+        if (g.over || next === -g.dir) return g;
+        return { ...g, dir: next };
+      });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    if (game.over) return;
+    const timer = setInterval(() => setGame(g => {
+      if (g.over) return g;
+      const head = g.body[0], next = head + g.dir;
+      if (next < 0 || next >= 225 || (g.dir === 1 && head % 15 === 14) || (g.dir === -1 && head % 15 === 0) || g.body.slice(0, -1).includes(next)) return { ...g, over: true };
+      const ate = next === g.fruit;
+      const body = [next, ...g.body];
+      if (!ate) body.pop();
+      let fruit = g.fruit;
+      if (ate) {
+        const free = Array.from({length:225},(_,i)=>i).filter(i=>!body.includes(i));
+        fruit = free[Math.floor(Math.random()*free.length)] ?? -1;
+      }
+      return { ...g, body, fruit, score: g.score + (ate ? 10 : 0) };
+    }), 145);
+    return () => clearInterval(timer);
+  }, [game.over]);
+  const restart = () => setGame(initial);
+  return <div className="snake-game"><small>ARCADE CLASSIC</small><h2>Snake</h2><p>Score <b>{game.score}</b></p><div className="snake-board">{Array.from({length:225},(_,i)=><div key={i} className={game.body.includes(i) ? "snake-part" : i===game.fruit ? "snake-fruit" : ""}/>)}</div>{game.over && <h3 className="game-over">Game over · {game.score} points</h3>}<button className="primary" onClick={restart}><RotateCcw size={15}/> Restart</button><p className="game-instructions">Use the arrow keys. Eat the fruit and don't hit the walls or yourself.</p></div>;
+}
+
+function MemoryGame() {
+  const symbols = ["🍊","🍉","🍇","🍒","🍋","🥝","🍍","🥥"];
+  const makeDeck = () => [...symbols,...symbols].sort(()=>Math.random()-.5).map((v,i)=>({id:i,value:v}));
+  const [deck,setDeck] = useState(makeDeck), [open,setOpen] = useState([]), [matched,setMatched] = useState([]);
+  const [moves,setMoves] = useState(0), [locked,setLocked] = useState(false);
+  function flip(card) {
+    if (locked || open.includes(card.id) || matched.includes(card.value)) return;
+    const next = [...open,card.id]; setOpen(next);
+    if (next.length === 2) {
+      setMoves(m=>m+1);
+      const a=deck[next[0]], b=deck[next[1]];
+      if (a.value===b.value) { setMatched(m=>[...m,a.value]); setOpen([]); }
+      else { setLocked(true); setTimeout(()=>{setOpen([]);setLocked(false);},750); }
+    }
+  }
+  function restart(){setDeck(makeDeck());setOpen([]);setMatched([]);setMoves(0);setLocked(false);}
+  return <div className="memory-game"><small>PAIRS CHALLENGE</small><h2>Memory Match</h2><p>Moves <b>{moves}</b> · Pairs <b>{matched.length}/8</b></p><div className="memory-grid">{deck.map(card=><button key={card.id} className={open.includes(card.id)||matched.includes(card.value)?"memory-card revealed":"memory-card"} onClick={()=>flip(card)}>{open.includes(card.id)||matched.includes(card.value)?card.value:"?"}</button>)}</div>{matched.length===8&&<h3 className="win-note">You found every pair!</h3>}<button className="primary" onClick={restart}><RotateCcw size={15}/> New game</button></div>;
+}
+
+function MinesGame() {
+  const makeBoard = () => {
+    const mines = new Set();
+    while(mines.size<10) mines.add(Math.floor(Math.random()*64));
+    return Array.from({length:64},(_,i)=>({mine:mines.has(i),near:Array.from({length:64},(_,j)=>j).filter(j=>Math.abs(Math.floor(j/8)-Math.floor(i/8))<=1&&Math.abs(j%8-i%8)<=1&&mines.has(j)).length,revealed:false}));
+  };
+  const [board,setBoard] = useState(makeBoard), [lost,setLost] = useState(false), [won,setWon] = useState(false);
+  function reveal(i) {
+    if(lost||won||board[i].revealed)return;
+    const next=board.map((c,j)=>j===i?{...c,revealed:true}:c);
+    if(next[i].mine)setLost(true);
+    else if(next.filter(c=>!c.mine&&!c.revealed).length===0)setWon(true);
+    setBoard(next);
+  }
+  function restart(){setBoard(makeBoard());setLost(false);setWon(false);}
+  return <div className="mines-game"><small>LOGIC PUZZLE</small><h2>Minesweeper</h2><p>10 hidden mines · 8 × 8 grid</p><div className="mines-grid">{board.map((c,i)=><button key={i} className={c.revealed?"mine-cell revealed":"mine-cell"} onClick={()=>reveal(i)}>{c.revealed?(c.mine?"💣":c.near||""):""}</button>)}</div>{lost&&<h3 className="game-over">Boom! You hit a mine.</h3>}{won&&<h3 className="win-note">Grid cleared. Nice work!</h3>}<button className="primary" onClick={restart}><RotateCcw size={15}/> New board</button><p className="game-instructions">Reveal every safe square. Numbers show how many mines touch that square.</p></div>;
 }
 
 createRoot(document.getElementById("root")).render(<App/>);
