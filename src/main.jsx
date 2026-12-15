@@ -12,6 +12,22 @@ const defaults = [
   { id: "memory", title: "Memory Match", description: "Flip cards and find all matching pairs.", kind: "memory" },
   { id: "mines", title: "Minesweeper", description: "Clear the grid without hitting a mine.", kind: "mines" }
 ];
+
+const sites = [
+  { name: "Coolmath Games", category: "Arcade", description: "Logic, puzzle and arcade games.", url: "https://www.coolmathgames.com/" },
+  { name: "Poki", category: "Arcade", description: "A large collection of quick browser games.", url: "https://poki.com/" },
+  { name: "CrazyGames", category: "Arcade", description: "Browser games across many genres.", url: "https://www.crazygames.com/" },
+  { name: "itch.io", category: "Indie", description: "Indie games and experimental projects.", url: "https://itch.io/games" },
+  { name: "Scratch", category: "Create", description: "Play and create games made by the community.", url: "https://scratch.mit.edu/" },
+  { name: "Chess.com", category: "Puzzle", description: "Play chess and solve daily puzzles.", url: "https://www.chess.com/" },
+  { name: "Lichess", category: "Puzzle", description: "Free online chess and chess puzzles.", url: "https://lichess.org/" },
+  { name: "GeoGuessr", category: "Puzzle", description: "Explore locations and guess where you are.", url: "https://www.geoguessr.com/" },
+  { name: "The Jigsaw Puzzles", category: "Puzzle", description: "Relax with online jigsaw puzzles.", url: "https://www.thejigsawpuzzles.com/" },
+  { name: "TETR.IO", category: "Arcade", description: "Fast-paced online block-stacking game.", url: "https://tetr.io/" },
+  { name: "Wordle", category: "Puzzle", description: "The daily five-letter word puzzle.", url: "https://www.nytimes.com/games/wordle/index.html" },
+  { name: "Neal.fun", category: "Explore", description: "Interactive experiments and mini experiences.", url: "https://neal.fun/" }
+];
+
 const readGames = () => {
   try {
     const saved = JSON.parse(localStorage.getItem("gamehub-games"));
@@ -76,11 +92,12 @@ function App() {
       <p className="nav-label">WORKSPACE</p>
       <button className={page === "home" ? "nav active" : "nav"} onClick={() => setPage("home")}><Home size={18}/> Overview</button>
       <button className={page === "library" ? "nav active" : "nav"} onClick={() => setPage("library")}><Library size={18}/> Game library <small>{games.length}</small></button>
+      <button className={page === "sites" ? "nav active" : "nav"} onClick={() => setPage("sites")}><ExternalLink size={18}/> Game sites</button>
       <button className={page === "settings" ? "nav active" : "nav"} onClick={() => setPage("settings")}><Settings size={18}/> Settings</button>
       <div className="side-note"><Gamepad2/><b>Your collection</b><p>{games.length} games saved in this browser</p></div>
     </aside>
     <main>
-      <header><span>Workspace / {page === "home" ? "Overview" : page === "library" ? "Game library" : "Settings"}</span><button className="primary compact" onClick={() => setModal(true)}><Plus size={16}/> Add game</button></header>
+      <header><span>Workspace / {page === "home" ? "Overview" : page === "library" ? "Game library" : page === "sites" ? "Game sites" : "Settings"}</span><button className="primary compact" onClick={() => setModal(true)}><Plus size={16}/> Add game</button></header>
       <section className="content">
         {notice && <div className="notice">{notice}<button onClick={() => setNotice("")}><X size={15}/></button></div>}
         {page === "home" && <>
@@ -95,6 +112,13 @@ function App() {
           <div className="search"><Search size={18}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search your games..."/><span>{filtered.length} games</span></div>
           <GameGrid games={filtered} launch={setPlayer} remove={removeGame}/>
           <ImportBox onImport={importHtml}/>
+        </>}
+
+        {page === "sites" && <>
+          <div className="page-title"><div><small>DISCOVER MORE</small><h1>Game sites</h1><p>A directory of browser-game sites and interactive experiences.</p></div></div>
+          <div className="search"><Search size={18}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search game sites..."/><span>{sites.filter(site => (site.name + " " + site.category + " " + site.description).toLowerCase().includes(query.toLowerCase())).length} sites</span></div>
+          <SiteGrid items={sites.filter(site => (site.name + " " + site.category + " " + site.description).toLowerCase().includes(query.toLowerCase()))}/>
+          <p className="site-note">Some sites prevent in-page embedding or may be restricted by the network you're using. Use Open site to visit the original website; GameHub cannot bypass network or school restrictions.</p>
         </>}
         {page === "settings" && <><div className="page-title"><div><small>PREFERENCES</small><h1>Settings</h1><p>Manage this browser's GameHub experience.</p></div></div><div className="panel"><h3>Library storage</h3><p>Your games are saved locally in this browser. Custom games do not automatically sync between devices.</p><div className="setting">Saved games <b>{games.length}</b></div><div className="setting">Storage <span>Browser localStorage</span></div><button className="danger" onClick={() => { if (confirm("Remove every game from this browser?")) setGames(defaults); }}>Reset game library</button></div><div className="panel"><h3>Eaglercraft client</h3><p>Upload your Eaglercraft HTML file to the repository at <code>public/eaglercraft.html</code>. It will then launch inside GameHub.</p></div></>}
       </section>
@@ -120,6 +144,15 @@ function GameGrid({ games, launch, remove }) {
   return <div className="game-grid">{games.map((g, i) => <article className="game-card" key={g.id}>
     <div className={"cover cover-" + (i % 4)}><span className="cover-mark">{g.title.slice(0, 1).toUpperCase()}</span><small>{g.kind === "web" ? "WEB GAME" : g.kind === "eaglercraft" ? "LOCAL CLIENT" : "BUILT-IN GAME"}</small><button className="remove" title="Remove game" onClick={() => remove(g.id)}><Trash2 size={15}/></button></div>
     <div className="game-info"><div><h3>{g.title}</h3><p>{g.description || "Ready when you are."}</p></div><button className="launch" onClick={() => launch(g)}><Play size={14} fill="currentColor"/> Play</button></div>
+  </article>)}</div>;
+}
+
+
+function SiteGrid({ items }) {
+  if (!items.length) return <div className="empty"><ExternalLink size={36}/><h3>No sites found</h3><p>Try a different search.</p></div>;
+  return <div className="site-grid">{items.map((site, i) => <article className="site-card" key={site.name}>
+    <div className={"site-mark site-mark-" + (i % 4)}>{site.name.slice(0,1)}</div>
+    <div className="site-info"><small>{site.category.toUpperCase()}</small><h3>{site.name}</h3><p>{site.description}</p><a href={site.url} target="_blank" rel="noopener noreferrer">Open site <ExternalLink size={13}/></a></div>
   </article>)}</div>;
 }
 
